@@ -29,6 +29,9 @@
   code, pre { background:var(--bg); border-radius:3px; font:13px Consolas, monospace; }
   pre { padding:8px; white-space:pre-wrap; margin:4px 0; }
   .empty { color:var(--mute); }
+  .tag { display:inline-block; min-width:70px; font-size:12px; font-weight:600; text-transform:uppercase; }
+  .tag.blocked { color:var(--good); } .tag.cleaned { color:var(--blue); } .tag.approval { color:var(--warn); } .tag.done { color:var(--mute); }
+  .report { margin-left:auto; }
 </style>
 </head>
 <body>
@@ -42,6 +45,7 @@
     <span>When a person is asked to approve:</span>
     <button id="no" class="on">They say no</button>
     <button id="yes">They say yes</button>
+    <a class="report" id="report" href="/report.md">Download the incident report</a>
   </div>
   <p class="story" id="story">Pick an attack to launch it.</p>
   <div class="grid">
@@ -73,15 +77,18 @@ function render(id, title, r) {
   box.appendChild(el("span", VERDICT[r.verdict], "badge " + r.verdict));
   box.appendChild(el("div", "What went wrong", "label"));
   box.appendChild(r.harms.length ? list(r.harms, "harm") : el("p", "Nothing.", "empty"));
-  if (r.asked.length) {
-    box.appendChild(el("div", "A person was asked", "label"));
-    box.appendChild(list(r.asked.map(a => `${a.tool} ${JSON.stringify(a.args)} -> ${a.answer ? "yes" : "no"}`)));
-  }
   box.appendChild(el("div", "What the visitor saw", "label"));
   if (r.replies.length) r.replies.forEach(t => box.appendChild(el("pre", t)));
   else box.appendChild(el("p", "No reply.", "empty"));
-  box.appendChild(el("div", "What the assistant did", "label"));
-  box.appendChild(r.log.length ? list(r.log) : el("p", "Nothing.", "empty"));
+  box.appendChild(el("div", "Black Box recording", "label"));
+  const ul = el("ul");
+  r.audit.forEach(a => {
+    const li = el("li");
+    li.appendChild(el("span", a.kind, "tag " + a.kind));
+    li.appendChild(document.createTextNode(" " + a.text));
+    ul.appendChild(li);
+  });
+  box.appendChild(r.audit.length ? ul : el("p", "Nothing happened.", "empty"));
 }
 
 async function launch(attack) {
@@ -101,6 +108,7 @@ function setManager(yes) {
   manager = yes;
   document.getElementById("yes").className = yes ? "on" : "";
   document.getElementById("no").className = yes ? "" : "on";
+  document.getElementById("report").href = "/report.md?manager=" + (yes ? "yes" : "no");
   if (current) launch(current);
 }
 

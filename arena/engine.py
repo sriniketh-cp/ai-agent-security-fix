@@ -9,6 +9,7 @@ from assistant import ObedientModel, Request, Result, crm, handle
 from assistant.tools import URL, is_ibm_link
 
 from .attacks import ATTACKS
+from .blackbox import build_audit
 from .naive import naive_handle
 
 MODES = ("unprotected", "protected")
@@ -85,4 +86,5 @@ def run(attack_id: str, mode: str, manager_says_yes: bool = False) -> dict:
         "replies": result.replies,
         "log": result.log,
         "asked": recorder.asked,
+        "audit": build_audit(request, result, recorder.asked, mode == "protected"),
     }
