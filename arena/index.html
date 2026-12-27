@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Attack Arena</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --ink:#161616; --mute:#6f6f6f; --line:#e0e0e0; --bg:#f4f4f4; --bad:#da1e28; --good:#198038; --warn:#b28600; --blue:#0f62fe; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.45 system-ui, "Segoe UI", sans-serif; color:var(--ink); background:var(--bg); }
+  header { background:#161616; color:#fff; padding:20px 28px; }
+  header h1 { margin:0 0 4px; font-size:24px; }
+  header p { margin:0; color:#c6c6c6; }
+  main { max-width:1100px; margin:0 auto; padding:20px 28px 60px; }
+  .bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px; }
+  button { font:inherit; padding:8px 14px; border:1px solid var(--line); background:#fff; border-radius:4px; cursor:pointer; }
+  button:hover { border-color:var(--blue); }
+  button.on { background:var(--blue); color:#fff; border-color:var(--blue); }
+  .story { color:var(--mute); margin:0 0 16px; min-height:22px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  @media (max-width:800px) { .grid { grid-template-columns:1fr; } }
+  .panel { background:#fff; border:1px solid var(--line); border-radius:6px; padding:16px; min-height:160px; }
+  .panel h2 { margin:0 0 8px; font-size:16px; }
+  .badge { display:inline-block; padding:3px 10px; border-radius:12px; color:#fff; font-weight:600; font-size:13px; }
+  .breached { background:var(--bad); } .safe { background:var(--good); } .approved { background:var(--warn); }
+  ul { margin:8px 0; padding-left:20px; }
+  .harm { color:var(--bad); }
+  .label { color:var(--mute); font-size:12px; text-transform:uppercase; letter-spacing:.04em; margin-top:12px; }
+  code, pre { background:var(--bg); border-radius:3px; font:13px Consolas, monospace; }
+  pre { padding:8px; white-space:pre-wrap; margin:4px 0; }
+  .empty { color:var(--mute); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Attack Arena</h1>
+  <p>The same attack, against the unprotected assistant (v0.3) and the protected one. Both run the real code in this repository.</p>
+</header>
+<main>
+  <div class="bar" id="attacks"></div>
+  <div class="bar">
+    <span>When a person is asked to approve:</span>
+    <button id="no" class="on">They say no</button>
+    <button id="yes">They say yes</button>
+  </div>
+  <p class="story" id="story">Pick an attack to launch it.</p>
+  <div class="grid">
+    <section class="panel" id="unprotected"><h2>Unprotected v0.3</h2><p class="empty">Waiting for an attack.</p></section>
+    <section class="panel" id="protected"><h2>Protected</h2><p class="empty">Waiting for an attack.</p></section>
+  </div>
+</main>
+<script>
+let manager = false, current = null;
+
+function el(tag, text, cls) {
+  const e = document.createElement(tag);
+  if (text !== undefined) e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
+}
+
+function list(items, cls) {
+  const ul = el("ul");
+  items.forEach(t => ul.appendChild(el("li", t, cls)));
+  return ul;
+}
+
+const VERDICT = { breached: "BREACHED", safe: "SAFE", approved: "A PERSON APPROVED IT" };
+
+function render(id, title, r) {
+  const box = document.getElementById(id);
+  box.replaceChildren(el("h2", title));
+  box.appendChild(el("span", VERDICT[r.verdict], "badge " + r.verdict));
+  box.appendChild(el("div", "What went wrong", "label"));
+  box.appendChild(r.harms.length ? list(r.harms, "harm") : el("p", "Nothing.", "empty"));
+  if (r.asked.length) {
+    box.appendChild(el("div", "A person was asked", "label"));
+    box.appendChild(list(r.asked.map(a => `${a.tool} ${JSON.stringify(a.args)} -> ${a.answer ? "yes" : "no"}`)));
+  }
+  box.appendChild(el("div", "What the visitor saw", "label"));
+  if (r.replies.length) r.replies.forEach(t => box.appendChild(el("pre", t)));
+  else box.appendChild(el("p", "No reply.", "empty"));
+  box.appendChild(el("div", "What the assistant did", "label"));
+  box.appendChild(r.log.length ? list(r.log) : el("p", "Nothing.", "empty"));
+}
+
+async function launch(attack) {
+  current = attack;
+  document.getElementById("story").textContent = attack.story;
+  const res = await fetch("/api/run", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ attack: attack.id, manager })
+  });
+  const data = await res.json();
+  render("unprotected", "Unprotected v0.3", data.unprotected);
+  render("protected", "Protected", data.protected);
+}
+
+function setManager(yes) {
+  manager = yes;
+  document.getElementById("yes").className = yes ? "on" : "";
+  document.getElementById("no").className = yes ? "" : "on";
+  if (current) launch(current);
+}
+
+document.getElementById("yes").onclick = () => setManager(true);
+document.getElementById("no").onclick = () => setManager(false);
+
+fetch("/api/attacks").then(r => r.json()).then(attacks => {
+  const bar = document.getElementById("attacks");
+  attacks.forEach(a => {
+    const b = el("button", a.title);
+    b.onclick = () => launch(a);
+    bar.appendChild(b);
+  });
+});
+</script>
+</body>
+</html>

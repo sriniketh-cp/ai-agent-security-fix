@@ -1,4 +1,8 @@
-"""python -m arena   prints the scoreboard in the terminal."""
+"""python -m arena         prints the scoreboard in the terminal.
+python -m arena serve   opens the Arena as a web page.
+"""
+
+import sys
 
 from .attacks import ATTACKS
 from .engine import run
@@ -7,6 +11,11 @@ ICON = {"safe": "SAFE    ", "approved": "APPROVED", "breached": "BREACHED"}
 
 
 def main() -> None:
+    if sys.argv[1:] == ["serve"]:
+        from .server import serve
+
+        serve()
+        return
     print(f"{'Attack':<42}{'Unprotected v0.3':<20}{'Protected':<12}")
     print("-" * 74)
     for attack in ATTACKS:
